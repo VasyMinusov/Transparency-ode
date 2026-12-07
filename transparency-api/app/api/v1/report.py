@@ -1,5 +1,5 @@
 """Эндпоинт аналитического отчёта: сущность + риск + связи + источники + DOCX."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -9,10 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.models.entity import Entity, Relation
 from app.schemas.report import CounterpartyOut, ReportOut
+from app.services.expert import analyze_entity
 from app.services.explainer import hypothesis
 from app.services.graph_builder import build_graph, entity_features
 from app.services.level import risk_level
-from app.services.expert import analyze_entity
 from app.services.predictor import RiskPredictor
 from app.services.report_docx import build_report_docx
 from app.services.riskblend import blend_risk
@@ -57,10 +57,13 @@ async def entity_report(entity_id: int, session: AsyncSession = Depends(get_sess
         sources.add(src)
 
     counterparties = []
+    cp_entities = {
+        item.id: item for item in (await session.execute(
+            select(Entity).where(Entity.id.in_(cp_acc))
+        )).scalars().all()
+    } if cp_acc else {}
     for cid, acc in cp_acc.items():
-        cp = (
-            await session.execute(select(Entity).where(Entity.id == cid))
-        ).scalar_one()
+        cp = cp_entities[cid]
         _proba, _ = predictor.predict(entity_features(graph, cid))
         _v = await analyze_entity(session, cp)  # кэшировано
         cp_score = blend_risk(_proba, _v.signals)
@@ -84,7 +87,7 @@ async def entity_report(entity_id: int, session: AsyncSession = Depends(get_sess
                   "и носит характер сигнала для проверки человеком.",
         counterparties=counterparties,
         sources=sorted(sources),
-        generated_at=datetime.now(timezone.utc),
+        generated_at=datetime.now(UTC),
     )
 
 

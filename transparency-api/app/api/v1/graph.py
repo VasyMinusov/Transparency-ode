@@ -6,9 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.models.entity import Entity, Relation
 from app.schemas.graph import GraphEdge, GraphNode, GraphPayload
+from app.services.expert import analyze_entity
 from app.services.graph_builder import build_graph, entity_features
 from app.services.level import risk_level
 from app.services.predictor import RiskPredictor
+from app.services.riskblend import blend_risk
 
 router = APIRouter(prefix="/api/v1", tags=["graph"])
 
@@ -25,7 +27,9 @@ async def graph(session: AsyncSession = Depends(get_session)):
 
     nodes = []
     for e in entities:
-        score, _ = predictor.predict(entity_features(g, e.id))
+        proba, _ = predictor.predict(entity_features(g, e.id))
+        verdict = await analyze_entity(session, e)
+        score = blend_risk(proba, verdict.signals)
         nodes.append(GraphNode(
             id=e.id,
             name=e.name,

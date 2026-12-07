@@ -9,7 +9,7 @@ from app.models.entity import Entity, Relation
 from app.services.expert import LEVEL_LABELS, SIGNAL_ACTIONS, analyze_entity
 from app.services.graph_builder import build_graph, entity_features
 from app.services.level import risk_level
-from app.services.predictor import FEATURES, RiskPredictor
+from app.services.predictor import RiskPredictor, model_card
 from app.services.riskblend import blend_risk
 
 _FACTOR_RU = {
@@ -21,6 +21,7 @@ _FACTOR_RU = {
 
 
 async def build_report_docx(session: AsyncSession, entity: Entity) -> BytesIO:
+    model = model_card()
     graph = await build_graph(session)
     predictor = RiskPredictor.get()
     proba, factors = predictor.predict(entity_features(graph, entity.id))
@@ -99,7 +100,11 @@ async def build_report_docx(session: AsyncSession, entity: Entity) -> BytesIO:
     doc.add_heading("Примечания", 1)
     doc.add_paragraph("Оценка построена на синтетическом наборе данных (procurement_mock, tenders_mock) "
                       "и носит характер сигнала для проверки человеком.")
-    doc.add_paragraph("Персональные данные не обрабатываются. Актуальные редакции НПА: publication.pravo.gov.ru.")
+    doc.add_paragraph(f"Модель: {model['name']} {model['version']} "
+                      f"(checksum {model['checksum']}); обучена на {model['trained_on']}. "
+                      f"ROC-AUC на holdout: {model['metrics']['roc_auc']:.2f}. "
+                      "Модель — вспомогательный сигнал, не юридический вывод.")
+    doc.add_paragraph("Персональные данные не обрабатываются. Корпус НПА содержит конспекты; официальные тексты актов в систему не входят.")
 
     buf = BytesIO()
     doc.save(buf)

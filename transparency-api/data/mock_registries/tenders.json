@@ -516,7 +516,10 @@
       "supplier_inn": "7702000006",
       "supplier_name": "ООО «Поставщик G»",
       "price": 656618,
-      "is_winner": false
+      "is_winner": false,
+      "attributes": {
+        "admitted": false
+      }
     },
     {
       "id": 5,
@@ -524,7 +527,10 @@
       "supplier_inn": "7702000012",
       "supplier_name": "ООО «Поставщик M»",
       "price": 657464,
-      "is_winner": false
+      "is_winner": false,
+      "attributes": {
+        "admitted": false
+      }
     },
     {
       "id": 6,
@@ -532,7 +538,10 @@
       "supplier_inn": "7702000007",
       "supplier_name": "ООО «Поставщик H»",
       "price": 800279,
-      "is_winner": false
+      "is_winner": false,
+      "attributes": {
+        "admitted": false
+      }
     },
     {
       "id": 7,

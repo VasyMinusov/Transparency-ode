@@ -102,8 +102,8 @@ def cmd_signals() -> None:
 def cmd_laws() -> None:
     laws = get("/laws")
     print(f"\n=== Нормативная база: {len(laws)} актов ===")
-    for l in laws:
-        print(f"· {l['title']}\n  {l['annotation']}")
+    for law in laws:
+        print(f"· {law['title']}\n  {law['annotation']}")
 
 
 def cmd_model(arg: str) -> None:

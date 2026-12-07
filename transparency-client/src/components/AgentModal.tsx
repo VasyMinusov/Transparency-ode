@@ -1,6 +1,7 @@
 // Модальное окно «Восходящий анализ сети»: сводка + визуализации + структурированные находки.
 import { useEffect } from "react";
 import type { AgentFinding } from "../data/types";
+import Markdown from "./Markdown";
 
 const TYPE_LABELS: Record<string, string> = {
   кластер_адресов: "Кластер общего адреса",
@@ -51,8 +52,15 @@ function Donut({ byType }: { byType: Record<string, number> }) {
 
 function SchemeBars({ findings }: { findings: AgentFinding[] }) {
   const rows = findings
-    .filter((f) => f.type === "пересечение_сигналов" && f.facts?.["схема"])
-    .map((f) => ({ scheme: f.facts!["схема"], n: Number(f.facts!["число_сущностей"] || f.related.length) }))
+    .filter((f) => f.type === "пересечение_сигналов")
+    .map((f) => {
+      // facts приходят с backend; разбор описания — запасной путь для старых ответов
+      const scheme = f.facts?.["схема"]
+        ?? /«([^»]+)»/.exec(f.description)?.[1]
+        ?? "Без названия";
+      const n = Number(f.facts?.["число_сущностей"] ?? f.related.length ?? 0) || 0;
+      return { scheme: String(scheme), n };
+    })
     .sort((a, b) => b.n - a.n)
     .slice(0, 7);
   if (!rows.length) return <p className="muted">Нет пересечений признаков.</p>;
@@ -62,7 +70,12 @@ function SchemeBars({ findings }: { findings: AgentFinding[] }) {
       {rows.map((r) => (
         <div className="bar-row" key={r.scheme}>
           <span className="bar-label">{r.scheme}</span>
-          <div className="bar-track"><div className="bar-fill" style={{ width: `${(r.n / max) * 100}%` }} /></div>
+          <div className="bar-track">
+            <div className="bar-fill" style={{
+              width: `${(r.n / max) * 100}%`,
+              background: TYPE_COLORS[1],
+            }} />
+          </div>
           <span className="bar-value mono">{r.n}</span>
         </div>
       ))}
@@ -84,6 +97,7 @@ export default function AgentModal({ entityName, findings, narrative, onClose, o
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const label = entityName.includes("«") ? entityName : `«${entityName}»`;
   const byType: Record<string, number> = {};
   findings.forEach((f) => { byType[f.type] = (byType[f.type] || 0) + 1; });
   const clusters = findings.filter((f) => f.type.includes("кластер"));
@@ -94,12 +108,12 @@ export default function AgentModal({ entityName, findings, narrative, onClose, o
         <div className="modal-head">
           <div>
             <h2>Восходящий анализ сети</h2>
-            <p className="muted">окружение сущности «{entityName}» · {findings.length} корреляций</p>
+            <p className="muted">окружение сущности {label} · {findings.length} корреляций</p>
           </div>
           <button className="btn ghost" onClick={onClose}>✕</button>
         </div>
 
-        <p className="agent-narrative modal-narrative">{narrative}</p>
+        <Markdown className="agent-narrative modal-narrative" text={narrative} />
 
         <div className="modal-grid">
           <div className="card">

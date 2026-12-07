@@ -1,0 +1,92 @@
+{
+  "dataset": "synthetic",
+  "note": "Только вымышленные лица и суммы. Реальная декларационная база не подключена. Расхождения — гипотезы для проверки человеком.",
+  "persons": [
+    {
+      "id": "DECL-001",
+      "name": "Сотрудников Иван Петрович (синтетика)",
+      "position": "Начальник отдела закупок",
+      "org_inn": "7701000001",
+      "org_name": "ГБУ «Жилищник района Арбат»",
+      "relatives": [
+        {"name": "Сотрудникова Мария Ивановна (синтетика)", "relation": "супруг(а)"}
+      ],
+      "declarations": [
+        {
+          "year": 2023,
+          "income": {"salary": 1200000, "other": 0},
+          "expenses": {"purchases": 850000, "other": 150000},
+          "property": [{"kind": "квартира", "value": 5000000}],
+          "liabilities": [{"kind": "кредит", "value": 500000}]
+        },
+        {
+          "year": 2022,
+          "income": {"salary": 1100000, "other": 0},
+          "expenses": {"purchases": 1200000, "other": 300000},
+          "property": [{"kind": "квартира", "value": 4900000}],
+          "liabilities": [{"kind": "кредит", "value": 700000}]
+        }
+      ]
+    },
+    {
+      "id": "DECL-002",
+      "name": "Петрова Анна Сергеевна (синтетика)",
+      "position": "Менеджер по работе с заказчиками",
+      "org_inn": "7702000000",
+      "org_name": "ООО «Поставщик A»",
+      "relatives": [],
+      "declarations": [
+        {
+          "year": 2023,
+          "income": {"salary": 900000, "other": 0},
+          "expenses": {"purchases": 600000, "other": 100000},
+          "property": [{"kind": "автомобиль", "value": 2500000}],
+          "liabilities": [{"kind": "кредит", "value": 400000}]
+        },
+        {
+          "year": 2022,
+          "income": {"salary": 850000, "other": 0},
+          "expenses": {"purchases": 500000, "other": 100000},
+          "property": [{"kind": "автомобиль", "value": 2000000}],
+          "liabilities": [{"kind": "кредит", "value": 500000}]
+        }
+      ]
+    },
+    {
+      "id": "DECL-003",
+      "name": "Сидоров Олег Игоревич (синтетика)",
+      "position": "Экономист",
+      "org_inn": "7701000001",
+      "org_name": "ГБУ «Жилищник района Арбат»",
+      "relatives": [],
+      "declarations": [
+        {
+          "year": 2023,
+          "income": {"salary": 600000, "other": 0},
+          "expenses": {"purchases": 1300000, "other": 100000},
+          "property": [{"kind": "квартира", "value": 1800000}],
+          "liabilities": [{"kind": "кредит", "value": 200000}]
+        }
+      ]
+    },
+    {
+      "id": "DECL-004",
+      "name": "Сотрудникова Мария Ивановна (синтетика)",
+      "position": "Коммерческий директор",
+      "org_inn": "7702000000",
+      "org_name": "ООО «Поставщик A»",
+      "relatives": [
+        {"name": "Сотрудников Иван Петрович (синтетика)", "relation": "супруг(а)"}
+      ],
+      "declarations": [
+        {
+          "year": 2023,
+          "income": {"salary": 2400000, "other": 0},
+          "expenses": {"purchases": 2100000, "other": 100000},
+          "property": [{"kind": "квартира", "value": 12000000}],
+          "liabilities": [{"kind": "кредит", "value": 1000000}]
+        }
+      ]
+    }
+  ]
+}

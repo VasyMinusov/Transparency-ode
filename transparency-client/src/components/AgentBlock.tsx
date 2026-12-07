@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { primarySource } from "../data/sources";
 import AgentModal from "./AgentModal";
-import Expandable from "./Expandable";
+import Markdown from "./Markdown";
 
 const PROVIDER_LABELS: Record<string, string> = {
   offline: "детерминированный режим (без языковой модели)",
@@ -40,7 +40,7 @@ export default function AgentBlock({ id, entityName, onSelect }: {
         Восходящий анализ сети
         <span className="tip" data-tip="Агент идёт от данных вверх: ищет корреляции, которые не зашиты в правила (кластеры адресов, пересечения сигналов, узлы-посредники). Текст озвучивает нейросеть: локальная (Ollama) или GigaChat; если модель недоступна — работает детерминированный шаблон">?</span>
       </h3>
-      <p className="agent-narrative"><Expandable text={data.narrative} limit={200} /></p>
+      <Markdown className="agent-narrative" text={data.narrative} limit={240} />
       <div className="chips-row agent-summary-chips">
         <span className="chip">корреляций: {data.findings.length}</span>
         {Object.entries(byType).map(([type, n]) => (

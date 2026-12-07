@@ -22,6 +22,26 @@ async def test_agent_report_has_correlations():
 
 
 @pytest.mark.asyncio
+async def test_agent_findings_have_facts_for_chart():
+    """«Признаки по охвату» строятся по facts: схема + число сущностей."""
+    crosses: list[dict] = []
+    narrative = ""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        entities = (await client.get("/api/v1/entities")).json()
+        for entity in entities:
+            body = (await client.get(f"/api/v1/entities/{entity['id']}/agent-report")).json()
+            crosses = [f for f in body["findings"] if f["type"] == "пересечение_сигналов"]
+            if crosses:
+                narrative = body["narrative"]
+                break
+    assert crosses, "в демо-данных нет пересечений сигналов"
+    assert crosses[0]["facts"]["схема"]
+    assert int(crosses[0]["facts"]["число_сущностей"]) >= 1
+    # offline-сводка размечена как Markdown: список, а не сплошной абзац
+    assert "- " in narrative
+
+
+@pytest.mark.asyncio
 async def test_agent_overview():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.get("/api/v1/agent/overview")

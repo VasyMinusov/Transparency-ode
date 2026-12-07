@@ -1,8 +1,12 @@
 """Отчёт по сущности: риск, контрагенты с агрегатами, источники данных."""
+from io import BytesIO
+
 import pytest
+from docx import Document
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+from app.services.predictor import MODEL_VERSION
 
 
 @pytest.mark.asyncio
@@ -40,3 +44,6 @@ async def test_report_docx_download():
     assert resp.headers["content-type"].startswith(
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     assert resp.content[:2] == b"PK"  # DOCX — это zip-контейнер
+    text = "\n".join(p.text for p in Document(BytesIO(resp.content)).paragraphs)
+    assert MODEL_VERSION in text
+    assert "checksum" in text

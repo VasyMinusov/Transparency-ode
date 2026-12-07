@@ -50,6 +50,6 @@ async def test_contracts_have_check_status():
 async def test_laws_reference_real_acts():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         laws = (await client.get("/api/v1/laws")).json()
-    ids = {l["id"] for l in laws}
+    ids = {law["id"] for law in laws}
     assert {"fz-44", "fz-273", "uk-178"} <= ids
-    assert all(l["annotation"] for l in laws)
+    assert all(law["annotation"] for law in laws)

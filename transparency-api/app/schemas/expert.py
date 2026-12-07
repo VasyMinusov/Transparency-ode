@@ -7,17 +7,6 @@ class FactOut(BaseModel):
     value: str
 
 
-class IndicatorOut(BaseModel):
-    rule: str
-    scheme: str
-    severity: str
-    description: str
-    law_refs: list[str]
-    action: str = ""          # что запросить у контрагента / какую проверку провести
-    methodology: str = ""     # методическое основание (Минтруд / OCP / ГУСП)
-    articles: list[ArticleMatch] = []
-
-
 class ArticleMatch(BaseModel):
     """Подобранная системой статья НПА (legal RAG)."""
     id: str
@@ -29,9 +18,21 @@ class ArticleMatch(BaseModel):
     score: float
 
 
+class IndicatorOut(BaseModel):
+    rule: str
+    scheme: str
+    severity: str
+    description: str
+    law_refs: list[str]
+    action: str = ""          # что запросить у контрагента / какую проверку провести
+    methodology: str = ""     # методическое основание (Минтруд / OCP / ГУСП)
+    articles: list[ArticleMatch] = []
+
+
 class SignalOut(BaseModel):
     entity_id: int
     entity_name: str
+    signal_key: str = ""
     scheme: str
     rule: str
     severity: str
@@ -60,7 +61,14 @@ class LawOut(BaseModel):
     annotation: str
 
 
+class ContractFlagOut(BaseModel):
+    code: str
+    label: str
+    severity: str        # high | medium
+
+
 class ContractRow(BaseModel):
+    id: int
     contract_number: str
     date: str
     amount: float
@@ -68,8 +76,18 @@ class ContractRow(BaseModel):
     customer: dict      # {id, name}
     supplier: dict      # {id, name}
     source: str
-    check_status: str   # высокая_степень | средняя_степень | в_норме
-    severity: str       # high | medium | none
+    party_severity: str  # high | medium | none — риск сторон контракта
+    contract_flags: list[ContractFlagOut] = []
+    check_status: str   # высокая_степень | средняя_степень | в_норме — проверка контракта
+    severity: str       # high | medium | none — итог по контракту
+
+
+class BidOut(BaseModel):
+    id: int
+    supplier: dict            # {id, name}
+    price: float
+    is_winner: bool
+    admitted: bool = True
 
 
 class TenderOut(BaseModel):
@@ -82,4 +100,9 @@ class TenderOut(BaseModel):
     customer: dict            # {id, name}
     bids_count: int
     winner: dict | None       # {id, name}
-    flags: list[str]          # сработавшие процедурные индикаторы
+    flags: list[str]          # сработавшие процедурные индикаторы C1–C4
+    severity: str = "none"    # high | medium | none
+
+
+class TenderDetailOut(TenderOut):
+    bids: list[BidOut] = []

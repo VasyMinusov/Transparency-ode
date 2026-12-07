@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.entity import Relation
 
-
 _cache: dict = {"v": -1, "graph": None, "between": None}
 
 

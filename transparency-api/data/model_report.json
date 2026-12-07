@@ -1,0 +1,20 @@
+{
+  "name": "xgb-risk",
+  "version": "xgb-risk-synth-1.1",
+  "checksum": "633a2e923c05a991",
+  "trained_on": "synthetic, seed=42, n=1000",
+  "features": [
+    "degree",
+    "betweenness",
+    "contracts_count",
+    "weight_ratio"
+  ],
+  "metrics": {
+    "roc_auc": 1.0,
+    "pr_auc": 0.9999,
+    "brier": 0.0019,
+    "holdout_size": 500,
+    "positive_rate": 0.497
+  },
+  "limitations": "Синтетические данные и ручная разметка. Модель — вспомогательный сигнал, не юридический вывод и не основание для кадровых решений."
+}

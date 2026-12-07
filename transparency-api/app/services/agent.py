@@ -6,7 +6,7 @@
 - ВОСХОДЯЩАЯ часть — этот агент: корреляции в данных, которые НЕ зашиты
   в правила (кластеры аффилированности в сети, цепочки зависимостей,
   пересечения сигналов у соседей по графу). Найденные корреляции
-  озвучиваются языковой моделью (LLM) — локальной (Ollama) или GigaChat.
+  озвучиваются локальной моделью (Ollama) или детерминированным шаблоном.
 
 Детерминированность: вход агента — структурированные факты и сигналы
 (всегда одинаковые при одинаковых данных). LLM только формулирует текст
@@ -15,15 +15,22 @@
 import hashlib
 import json
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.models.entity import Entity, Relation
-from app.services.expert import Signal, analyze_entity
+from app.services.datacache import version
+from app.services.expert import Signal, all_signals, analyze_entity
+from app.services.llm import get_provider, narrate
 
 _cache: dict[str, dict] = {}
+_CACHE_LIMIT = 256
+
+
+def _remember(key: str, value: dict) -> None:
+    _cache[key] = value
+    while len(_cache) > _CACHE_LIMIT:
+        _cache.pop(next(iter(_cache)))
 
 
 # ── Корреляции «снизу вверх»: что видно в данных, но не описано правилами ──
@@ -53,16 +60,20 @@ def _correlate(entity: Entity, relations: list[Relation],
     # 2. Пересечение сигналов у контрагентов
     neighbor_signals = [s for s in signals if s["entity_id"] != entity.id]
     if neighbor_signals:
-        by_scheme: dict[str, list[str]] = {}
+        by_scheme: dict[str, dict[str, int]] = {}
         for s in neighbor_signals:
-            by_scheme.setdefault(s["scheme"], []).append(s["entity_name"])
-        for scheme, names in by_scheme.items():
+            by_scheme.setdefault(s["scheme"], {})[s["entity_name"]] = s["entity_id"]
+        for scheme, members in by_scheme.items():
+            names = list(members)
             findings.append({
                 "type": "пересечение_сигналов",
                 "description": f"Признак «{scheme}» встречается у {len(names)} связанных "
                                f"сущностей: {', '.join(names[:5])}. Возможна системная схема, "
                                f"а не разовое нарушение.",
                 "related": names,
+                "related_ids": list(members.values()),
+                # facts нужны визуализации «Признаки по охвату» и offline-сводке
+                "facts": {"схема": scheme, "число_сущностей": str(len(names))},
             })
 
     # 3. Концентрация потоков через посредников (2-hop)
@@ -92,45 +103,67 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
+def _inner_quotes(text: str) -> str:
+    """Внутренние кавычки в названии схемы: «свой поставщик» → „свой поставщик“."""
+    return text.replace("«", "„").replace("»", "“")
+
+
+def _name_label(name: str) -> str:
+    """Имя для текста: не удваивать кавычки, если они уже есть в названии."""
+    return name if "«" in name else f"«{name}»"
+
+
 def _offline_narration(entity_name: str, findings: list[dict]) -> str:
-    """Сводка человекочитаемым текстом: сгруппирована по смыслу, без повторов."""
+    """Сводка человекочитаемым текстом в Markdown: короткие абзацы и список проверок."""
+    label = _name_label(entity_name)
     if not findings:
-        return (f"Восходящий анализ сети вокруг «{entity_name}» не выявил корреляций "
-                "сверх сработавших правил. Рекомендуется периодический пересмотр при обновлении данных.")
+        return (f"**Вывод.** Восходящий анализ сети вокруг {label} не выявил "
+                "корреляций сверх сработавших правил.\n\n"
+                "Проверку стоит повторить после обновления данных.")
 
     by_type: dict[str, list[dict]] = {}
     for f_ in findings:
         by_type.setdefault(f_["type"], []).append(f_)
 
-    parts = [f"Анализ сети вокруг «{entity_name}» выявил {len(findings)} "
-             f"{_plural(len(findings), 'корреляцию', 'корреляции', 'корреляций')}."]
+    count_word = _plural(len(findings), "корреляцию", "корреляции", "корреляций")
+    lines = [f"**Сводка.** Анализ сети вокруг {label} выявил {len(findings)} {count_word}.", ""]
+
+    bullets: list[str] = []
+    checks: list[str] = []
 
     clusters = by_type.get("кластер_адресов", []) + by_type.get("сетевой_кластер", [])
     if clusters:
         members = sorted({m for c in clusters for m in c.get("related", [])})
-        parts.append(
-            f"По общим адресам сгруппированы {len(members)} организаций "
-            f"({', '.join(members[:6])}{'…' if len(members) > 6 else ''}) — вероятна скрытая "
-            f"аффилированность, бенефициаров этих компаний следует установить.")
+        shown = ", ".join(members[:6]) + ("…" if len(members) > 6 else "")
+        org_word = _plural(len(members), "организация", "организации", "организаций")
+        bullets.append(f"**Общий адрес.** {len(members)} {org_word} связаны адресом: {shown}. "
+                       "Вероятна скрытая аффилированность.")
+        checks.append(f"Установить бенефициаров организаций: {shown}.")
 
     crosses = by_type.get("пересечение_сигналов", [])
     if crosses:
         strong = sorted(crosses, key=lambda f_: int(f_.get("facts", {}).get("число_сущностей", 0)),
                         reverse=True)[:3]
         desc = "; ".join(
-            f"признак «{f_.get('facts', {}).get('схема', '—')}» — у {f_.get('facts', {}).get('число_сущностей', '—')} "
-            f"связанных сущностей" for f_ in strong)
-        parts.append(f"Системность: {desc}. Повторяемость одних признаков у разных участников "
-                     f"указывает на устойчивую схему, а не разовое нарушение.")
+            f"«{_inner_quotes(f_.get('facts', {}).get('схема', '—'))}» — "
+            f"у {f_.get('facts', {}).get('число_сущностей', '—')} сущностей" for f_ in strong)
+        bullets.append(f"**Системность.** Один и тот же признак повторяется у разных участников: {desc}. "
+                       "Это указывает на устойчивую схему, а не разовое нарушение.")
+        checks.append("Сверить, как связаны между собой носители повторяющегося признака.")
 
     hubs = by_type.get("концентрация_потоков", []) + by_type.get("узлы_сети", [])
     if hubs:
-        names = [f_.get("related", ["—"])[0] for f_ in hubs[:3]]
-        parts.append(f"Наибольшую проходимость контрактов имеют: {', '.join(names)} — "
-                     f"проверить их роль посредников и финансовые потоки.")
+        names = list(dict.fromkeys(f_.get("related", ["—"])[0] for f_ in hubs))[:3]
+        bullets.append(f"**Посредники.** Наибольшую проходимость контрактов имеют: {', '.join(names)}.")
+        checks.append(f"Запросить выручку и учредителей: {', '.join(names)}.")
 
-    parts.append("Все корреляции — гипотезы для проверки человеком, не выводы о нарушениях.")
-    return " ".join(parts)
+    if bullets:
+        lines.extend(["**Что видно в данных:**", *[f"- {item}" for item in bullets], ""])
+    if checks:
+        lines.extend(["**Что проверить:**", *[f"- {item}" for item in checks], ""])
+
+    lines.append("Все корреляции — гипотезы для проверки человеком, не выводы о нарушениях.")
+    return "\n".join(lines)
 
 
 def _prompt(entity_name: str, signals: list[Signal], findings: list[dict]) -> str:
@@ -139,42 +172,10 @@ def _prompt(entity_name: str, signals: list[Signal], findings: list[dict]) -> st
         f"Сущность: {entity_name}. "
         f"Сработавшие правила: {[s.scheme for s in signals]}. "
         f"Корреляции в данных: {json.dumps(findings, ensure_ascii=False)}. "
-        "Сформулируй сводку: какие связи в данных заслуживают внимания и какие проверки "
-        "предложить. 3-5 предложений, только гипотезы, без обвинений. На русском."
+        "Сформулируй сводку в Markdown: сначала 1–2 коротких абзаца (что видно в данных "
+        "и почему это важно), затем список «Что проверить» из 3–5 пунктов, каждый пункт — "
+        "одна строка. Только гипотезы, без обвинений. Без таблиц и заголовков. На русском."
     )
-
-
-async def _gigachat_narration(prompt: str) -> str:
-    from gigachat import GigaChat
-    client = GigaChat(credentials=settings.gigachat_credentials,
-                      scope=settings.gigachat_scope, verify_ssl_certs=False)
-    resp = client.chat(prompt)
-    return resp.choices[0].message.content
-
-
-async def _ollama_narration(prompt: str) -> str:
-    async with httpx.AsyncClient(timeout=120) as http:
-        resp = await http.post(
-            f"{settings.ollama_url}/api/generate",
-            json={"model": settings.ollama_model, "prompt": prompt, "stream": False},
-        )
-        resp.raise_for_status()
-        return resp.json()["response"].strip()
-
-
-async def narrate(prompt: str, fallback: str) -> str:
-    """LLM озвучивает корреляции; при недоступности провайдера — детерминированный шаблон."""
-    if settings.llm_provider == "gigachat" and settings.gigachat_credentials:
-        try:
-            return await _gigachat_narration(prompt)
-        except Exception:
-            return fallback
-    if settings.llm_provider == "ollama":
-        try:
-            return await _ollama_narration(prompt)
-        except Exception:
-            return fallback
-    return fallback
 
 
 # ── Публичный API агента ──
@@ -182,22 +183,19 @@ async def agent_report(session: AsyncSession, entity: Entity) -> dict:
     relations = (await session.execute(select(Relation))).scalars().all()
     entities = {e.id: e for e in (await session.execute(select(Entity))).scalars().all()}
     verdict = await analyze_entity(session, entity)
-    signals_all = []
-    for e in entities.values():
-        _, sigs = __import__("app.services.expert", fromlist=["_analyze_rules"])._analyze_rules(
-            e, relations, entities)
-        signals_all.extend([{**s.__dict__, "entity_id": e.id, "entity_name": e.name} for s in sigs])
+    signals_all = await all_signals(session)
 
     findings = _correlate(entity, relations, entities, signals_all)
     digest = hashlib.md5(json.dumps(findings, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    key = f"report:{entity.id}:{digest}"
-    if key not in _cache:
+    key = f"report:{entity.id}:{version()}:{digest}"
+    hit = key in _cache
+    if not hit:
         fallback = _offline_narration(entity.name, findings)
         text = await narrate(_prompt(entity.name, verdict.signals, findings), fallback)
-        _cache[key] = {"narrative": text, "findings": findings, "provider": settings.llm_provider,
-                       "cached": False}
+        _remember(key, {"narrative": text, "findings": findings,
+                        "provider": get_provider().id, "cached": False})
     result = dict(_cache[key])
-    result["cached"] = key in _cache
+    result["cached"] = hit
     result["findings"] = findings
     return result
 
@@ -232,16 +230,18 @@ async def agent_overview(session: AsyncSession) -> dict:
         "related_ids": [e.id for e in top],
     })
     digest = hashlib.md5(json.dumps(findings, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    key = f"overview:{digest}"
+    key = f"overview:{version()}:{digest}"
     if key not in _cache:
-        fallback = ("Восходящий анализ сети. " + " ".join(f["description"] for f in findings) +
-                    " Все корреляции требуют проверки человеком.")
+        fallback = ("**Сводка по сети.**\n\n"
+                    + "\n".join(f"- {f['description']}" for f in findings)
+                    + "\n\nВсе корреляции требуют проверки человеком.")
         prompt = ("Ты — антикоррупционный аналитик. Сетевые корреляции: "
                   f"{json.dumps(findings, ensure_ascii=False)}. "
-                  "Сформулируй сводку по сети: главные узлы риска и приоритетные проверки. "
-                  "4-6 предложений, только гипотезы. На русском.")
+                  "Сформулируй сводку по сети в Markdown: 1–2 коротких абзаца о главных узлах "
+                  "риска, затем список «Что проверить» из 3–5 пунктов, каждый пункт — одна строка. "
+                  "Только гипотезы, без таблиц и заголовков. На русском.")
         text = await narrate(prompt, fallback)
-        _cache[key] = {"narrative": text, "provider": settings.llm_provider}
+        _remember(key, {"narrative": text, "provider": get_provider().id})
     result = dict(_cache[key])
     result["findings"] = findings
     result["entities_count"] = len(entities)

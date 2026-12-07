@@ -1,11 +1,9 @@
 """Объяснения сигналов: гипотеза на естественном языке.
 
-Принцип: система формирует гипотезу для проверки человеком, а не обвинение.
-GigaChat — при наличии credentials; иначе офлайн-шаблон. Ответы кэшируются:
-одинаковый вход → одинаковый текст.
+Гипотеза формируется детерминированным шаблоном: одинаковый вход → одинаковый
+текст. Языковая модель для этого слоя не требуется; она используется только
+в восходящем агенте для озвучивания корреляций.
 """
-from app.core.config import settings
-
 _cache: dict[tuple[str, float], str] = {}
 
 
@@ -27,33 +25,8 @@ def _offline_hypothesis(entity_name: str, risk_score: float, factors: list[dict]
     )
 
 
-def _gigachat_hypothesis(entity_name: str, risk_score: float, factors: list[dict]) -> str:
-    from gigachat import GigaChat  # ленивый импорт: SDK нужен только при credentials
-
-    client = GigaChat(
-        credentials=settings.gigachat_credentials,
-        scope=settings.gigachat_scope,
-        verify_ssl_certs=False,
-    )
-    prompt = (
-        "Ты — аналитик антикоррупционного подразделения. "
-        f"Сущность: {entity_name}. Оценка риска: {risk_score:.2f}. "
-        f"Ключевые факторы: {factors}. "
-        "Сформулируй краткую гипотезу (2-3 предложения) о возможном риске "
-        "в формате «Обнаружена связь между…». Только гипотеза, без обвинений."
-    )
-    response = client.chat(prompt)
-    return response.choices[0].message.content
-
-
 def hypothesis(entity_name: str, risk_score: float, factors: list[dict]) -> str:
     key = (entity_name, round(risk_score, 4))
     if key not in _cache:
-        text = _offline_hypothesis(entity_name, risk_score, factors)
-        if settings.gigachat_credentials:
-            try:
-                text = _gigachat_hypothesis(entity_name, risk_score, factors)
-            except Exception:
-                pass  # fallback: офлайн-шаблон
-        _cache[key] = text
+        _cache[key] = _offline_hypothesis(entity_name, risk_score, factors)
     return _cache[key]

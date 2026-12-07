@@ -1,18 +1,9 @@
 // Управление локальными моделями: просмотр, скачивание, удаление, выбор активной.
-// Работает через Ollama (ollama serve); без Ollama — понятное сообщение.
+// Провайдеры: детерминированный режим и Ollama. Внешние облака не подключены.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { primarySource } from "../data/sources";
 import type { LLMSettings, LocalModel } from "../data/types";
-
-const PROVIDERS: { id: LLMSettings["provider"]; label: string; tip: string }[] = [
-  { id: "offline",  label: "Детерминированный режим",
-    tip: "Без нейросети: текст формируется шаблоном. Полностью воспроизводимо, работает всегда" },
-  { id: "ollama",   label: "Локальная модель (Ollama)",
-    tip: "Нейросеть работает на этом компьютере через Ollama. Данные не покидают контур" },
-  { id: "gigachat", label: "GigaChat (облако)",
-    tip: "Отечественная облачная модель. Требует credentials на сервере (APP_GIGACHAT_CREDENTIALS)" },
-];
 
 function formatSize(bytes?: number): string {
   if (!bytes) return "—";
@@ -22,7 +13,7 @@ function formatSize(bytes?: number): string {
 
 export default function ModelsPanel() {
   const qc = useQueryClient();
-  const { data: settings, isLoading } = useQuery({
+  const { data: settings, isLoading, error: settingsError } = useQuery({
     queryKey: ["llm-settings"],
     queryFn: () => primarySource().getLLMSettings(),
   });
@@ -57,35 +48,56 @@ export default function ModelsPanel() {
   });
 
   if (isLoading) return <div className="card skeleton">Загружаем настройки…</div>;
+  if (settingsError || !settings) {
+    return <div className="card"><p className="rejected-note">
+      Не удалось загрузить настройки провайдеров: {String(settingsError)}
+    </p></div>;
+  }
 
   const ollamaDown = !!modelsError;
-  const activeModel = settings?.provider === "ollama" ? settings.ollama_model : null;
+  const activeModel = settings.provider === "ollama" ? settings.ollama_model : null;
 
   return (
     <div>
       <div className="card">
         <h3>Модель озвучивания агента</h3>
         <p className="muted">
-          Агент озвучивает найденные корреляции выбранной моделью. Данные анализа
-          (факты и сигналы) всегда формируются детерминированно — модель формулирует только текст.
+          Данные анализа (факты и сигналы) всегда формируются детерминированно.
+          Модель только формулирует текст корреляций. Внешние облачные провайдеры
+          намеренно не подключены: точка входа есть, реализация — по решению администратора.
         </p>
         <div className="provider-grid">
-          {PROVIDERS.map((p) => (
+          {settings.providers.map((provider) => (
             <button
-              key={p.id}
-              className={`provider-card ${settings?.provider === p.id ? "active" : ""}`}
-              disabled={saveMutation.isPending}
-              onClick={() => settings && saveMutation.mutate({ ...settings, provider: p.id })}
-              data-tip={p.tip}
+              key={provider.id}
+              className={`provider-card ${settings.provider === provider.id ? "active" : ""}`}
+              disabled={saveMutation.isPending || !provider.available}
+              onClick={() => saveMutation.mutate({ ...settings, provider: provider.id })}
+              title={provider.detail}
             >
-              <b>{p.label}</b>
-              {settings?.provider === p.id && <span className="badge low">активна</span>}
+              <b>{provider.title}</b>
+              <span className={`badge ${provider.available ? "low" : "medium"}`}>
+                {provider.available ? "доступен" : "недоступен"}
+              </span>
+              <span className="muted small">{provider.detail}</span>
+              {settings.provider === provider.id && <span className="badge high">активен</span>}
             </button>
           ))}
         </div>
-        {settings?.provider === "gigachat" && !settings.gigachat_configured && (
-          <p className="rejected-note">GigaChat не настроен: задайте APP_GIGACHAT_CREDENTIALS на сервере.</p>
+        {settings.providers.some((provider) => provider.requires_network) && (
+          <p className="rejected-note">
+            Один из провайдеров требует сеть: данные покинут контур. Включайте только
+            с подтверждением администратора.
+          </p>
         )}
+        {saveMutation.error && (
+          <p className="rejected-note">
+            Не удалось переключить провайдера: {String(saveMutation.error)}
+          </p>
+        )}
+        <p className="muted small">
+          Внешний облачный провайдер: не подключён. Это осознанное ограничение текущего контура.
+        </p>
       </div>
 
       <div className="card">
@@ -102,27 +114,37 @@ export default function ModelsPanel() {
               <tr><th>Модель</th><th className="num">Размер</th><th>Изменена</th><th></th></tr>
             </thead>
             <tbody>
-              {models?.models.map((m: LocalModel) => (
-                <tr key={m.name}>
-                  <td className="mono">{m.name} {m.name === activeModel && <span className="badge low">активна</span>}</td>
-                  <td className="num">{formatSize(m.size)}</td>
-                  <td className="muted">{m.modified_at ? new Date(m.modified_at).toLocaleDateString("ru-RU") : "—"}</td>
+              {models?.models.map((model: LocalModel) => (
+                <tr key={model.name}>
+                  <td className="mono">
+                    {model.name} {model.name === activeModel && <span className="badge low">активна</span>}
+                  </td>
+                  <td className="num">{formatSize(model.size)}</td>
+                  <td className="muted">
+                    {model.modified_at ? new Date(model.modified_at).toLocaleDateString("ru-RU") : "—"}
+                  </td>
                   <td className="num">
-                    {m.name !== activeModel && settings && (
+                    {model.name !== activeModel && (
                       <button className="link" onClick={() => saveMutation.mutate(
-                        { ...settings, provider: "ollama", ollama_model: m.name })}>
+                        { ...settings, provider: "ollama", ollama_model: model.name })}>
                         сделать активной
                       </button>
                     )}{" "}
-                    <button className="link danger-link" onClick={() => deleteMutation.mutate(m.name)}>
+                    <button className="link danger-link"
+                            onClick={() => deleteMutation.mutate(model.name)}>
                       удалить
                     </button>
                   </td>
                 </tr>
               ))}
-              {models?.models.length === 0 && <tr><td colSpan={4} className="muted">Моделей нет — скачайте первую ниже.</td></tr>}
+              {models?.models.length === 0 && (
+                <tr><td colSpan={4} className="muted">Моделей нет — скачайте первую ниже.</td></tr>
+              )}
             </tbody>
           </table>
+        )}
+        {deleteMutation.error && (
+          <p className="rejected-note">Не удалось удалить модель: {String(deleteMutation.error)}</p>
         )}
         <div className="pull-row">
           <input
@@ -131,16 +153,20 @@ export default function ModelsPanel() {
             value={pullName}
             onChange={(e) => setPullName(e.target.value)}
           />
-          <button className="btn" disabled={!pullName.trim() || ollamaDown}
+          <button className="btn" disabled={!pullName.trim() || ollamaDown || pullMutation.isPending}
                   onClick={() => pullMutation.mutate(pullName.trim())}>
             Скачать
           </button>
         </div>
+        {pullMutation.error && (
+          <p className="rejected-note">Не удалось начать скачивание: {String(pullMutation.error)}</p>
+        )}
         {pulls && Object.entries(pulls.pulls).length > 0 && (
           <div className="pull-statuses">
-            {Object.entries(pulls.pulls).map(([name, st]) => (
+            {Object.entries(pulls.pulls).map(([name, status]) => (
               <p className="muted small" key={name}>
-                {name}: {st.status === "running" ? "скачивание…" : st.status === "done" ? "готова" : `ошибка (${st.detail})`}
+                {name}: {status.status === "running" ? "скачивание…"
+                  : status.status === "done" ? "готова" : `ошибка (${status.detail})`}
               </p>
             ))}
           </div>

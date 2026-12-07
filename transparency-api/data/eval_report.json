@@ -1,7 +1,7 @@
 {
-  "cases": 8,
-  "positive": 7,
-  "negative": 1,
+  "cases": 25,
+  "positive": 20,
+  "negative": 5,
   "rules": {
     "C1": {
       "tp": 1,
@@ -24,6 +24,27 @@
       "precision": 1.0,
       "recall": 1.0
     },
+    "C4": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "HR1": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "HR2": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
     "R1": {
       "tp": 1,
       "fp": 0,
@@ -38,14 +59,84 @@
       "precision": 1.0,
       "recall": 1.0
     },
-    "R4": {
-      "tp": 0,
+    "R11": {
+      "tp": 1,
       "fp": 0,
-      "fn": 1,
-      "precision": null,
-      "recall": 0.0
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R12": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R13": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R14": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R2": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R3": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R4": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R5": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
     },
     "R6": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R7": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R8": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R9": {
       "tp": 1,
       "fp": 0,
       "fn": 0,

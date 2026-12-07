@@ -202,6 +202,19 @@ h2 { font-size: 16px; }
   border-radius: 999px; padding: 1px 8px;
 }
 .nav-sources { margin-top: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+
+/* ── Доступ к API: токен в хранилище ОС ── */
+.access-panel {
+  padding: 0 12px 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.access-form {
+  display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 4px;
+}
+.access-form .input { width: 100%; }
+.access-form p { margin: 0; }
+.access-roles ul { margin: 4px 0 0; padding-left: 16px; }
+.access-roles li { margin: 2px 0; }
 .content { overflow-y: auto; padding: 16px 20px; }
 .check-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; }
 .check-layout .col-left { overflow: visible; }
@@ -355,7 +368,9 @@ button, .search-item, .table tbody tr { transition: background .12s, border-colo
 }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .modal-head h2 { margin: 0; font-size: 20px; }
-.modal-narrative { font-size: 14px; line-height: 1.65; color: var(--text); }
+.modal-narrative { font-size: 14px; line-height: 1.7; color: var(--text); max-height: 45vh; overflow-y: auto; padding-right: 4px; }
+.modal .bar-row { grid-template-columns: 190px 1fr 32px; }
+.modal .bar-label { line-height: 1.35; }
 .modal-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; margin: 14px 0; }
 @media (max-width: 760px) { .modal-grid { grid-template-columns: 1fr; } }
 .donut-legend.col { flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -370,6 +385,17 @@ button, .search-item, .table tbody tr { transition: background .12s, border-colo
 
 /* Читаемость текста агента в сводке */
 .agent-narrative { line-height: 1.6; }
+/* ── Markdown ответа нейросети ── */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 .7em; line-height: 1.7; max-width: 78ch; }
+.md .md-heading { font-size: 13px; font-weight: 600; margin: 1.1em 0 .45em; color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+.md .md-list { margin: .3em 0 .8em; padding-left: 1.4em; line-height: 1.65; max-width: 78ch; }
+.md .md-list li { margin: .15em 0; }
+.md .md-list li::marker { color: var(--muted); }
+.md .md-quote { margin: .5em 0; padding-left: .8em; border-left: 2px solid var(--border); color: var(--muted); }
+.md .md-code { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--bg-soft); border: 1px solid var(--border-soft); }
+.md .md-rule { border: none; border-top: 1px solid var(--border-soft); margin: .8em 0; }
 /* ── Интерактивный граф сети ── */
 .graph-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .chip-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -378,6 +404,12 @@ button, .search-item, .table tbody tr { transition: background .12s, border-colo
 .graph-svg { width: 100%; height: 680px; display: block; background: radial-gradient(ellipse at center, #0e1526 0%, #0a0f1c 100%); }
 .graph-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .graph-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.graph-filters { margin-top: 12px; align-items: center; }
+.graph-filters .checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); white-space: nowrap; }
+.graph-filters .checkbox-row input { accent-color: var(--accent); }
+.graph-filters .btn-row { margin-left: auto; }
+.graph-search-hint { margin: 8px 0 0; font-size: 12px; }
+.link-btn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font-size: inherit; text-decoration: underline; }
 /* ── Дашборд-лендинг ── */
 .dash-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .dash-kpi { background: linear-gradient(180deg, var(--card), var(--bg-soft)); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 18px 20px; }
@@ -401,3 +433,169 @@ button, .search-item, .table tbody tr { transition: background .12s, border-colo
 .dash-top-bar-wrap { height: 8px; background: var(--bg-soft); border-radius: 4px; overflow: hidden; }
 .dash-top-bar { display: block; height: 100%; border-radius: 4px; transition: width .8s cubic-bezier(.2,.8,.2,1); }
 .dash-top-score { text-align: right; font-size: 12px; color: var(--muted); }
+/* ── Баннеры данных и методики ── */
+.synthetic-banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 20px; font-size: 12px; color: var(--muted);
+  background: rgba(240, 168, 50, .07);
+  border-bottom: 1px solid rgba(240, 168, 50, .25);
+}
+.synthetic-banner .link { margin-left: auto; }
+.method-banner {
+  padding: 12px 20px; font-size: 13px; color: var(--text);
+  background: var(--bg-soft); border-bottom: 1px solid var(--border);
+}
+.method-banner p { margin: 0 0 6px; }
+.method-banner p:last-child { margin-bottom: 0; }
+
+/* ── Фильтры и вкладки ── */
+.filters-row {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px;
+}
+.filters-row .input { width: auto; flex: 1 1 180px; min-width: 150px; margin: 0; }
+.filters-row select.input { flex: 0 1 220px; }
+.card details { margin-top: 10px; }
+.card details summary { cursor: pointer; }
+.text-excerpt {
+  white-space: pre-wrap; max-height: 220px; overflow: auto;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+  padding: 10px; margin-top: 8px;
+}
+.card textarea.input { margin-top: 10px; }
+
+/* ── Декларации ── */
+.declaration-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px; margin: 12px 0;
+}
+.declaration-amount {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--bg-soft); border: 1px solid var(--border-soft);
+  border-radius: 9px; padding: 8px 10px;
+}
+.declaration-finding {
+  border-left: 3px solid var(--medium); background: var(--bg-soft);
+  border-radius: 0 9px 9px 0; padding: 8px 12px; margin-top: 10px;
+}
+.declaration-finding.high { border-left-color: var(--high); }
+.declaration-finding p { margin: 4px 0; }
+@media (max-width: 760px) {
+  .declaration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tabs-row { display: flex; gap: 6px; margin: 12px 0 4px; border-bottom: 1px solid var(--border); }
+.tab {
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted); padding: 8px 14px; cursor: pointer; font-size: 13px;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* ── Пагинация ── */
+.pager {
+  display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+  margin-top: 12px; flex-wrap: wrap;
+}
+
+/* ── Таблицы: строки и раскрытие ── */
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: var(--card-hover); }
+.flag-badge { margin-right: 4px; }
+.contract-detail {
+  background: var(--bg); border: 1px solid var(--border-soft);
+  border-radius: 9px; padding: 12px 14px;
+}
+.contract-detail p { margin: 6px 0 0; }
+
+/* ── Решения по сигналам ── */
+.decision-row { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.decision-row .input { margin: 0; }
+.decision-row .btn-row { flex-wrap: wrap; }
+.decision-history {
+  margin-top: 8px; padding: 8px 12px;
+  border-left: 2px solid var(--border); background: var(--bg);
+  border-radius: 0 8px 8px 0;
+}
+.decision-history p { margin: 2px 0; }
+
+/* ── Поиск: строка ввода и история ── */
+.search-input-row { display: flex; align-items: center; gap: 8px; }
+.search-input-row .input { margin: 0; }
+.search-item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.search-item.active { border-color: var(--accent); background: var(--accent-soft); }
+.history-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.history-row .chip { cursor: pointer; color: var(--text); background: var(--bg); }
+.history-row .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Журнал: фильтры ── */
+.journal-filters {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0;
+}
+.journal-filters .input { flex: 1 1 150px; margin: 0; }
+
+/* ── Сеть: сводка агента ── */
+.network-summary { margin-top: 8px; }
+
+/* ── Реестры: форматы и импорт ── */
+.registry-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+.registry-card {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  background: var(--bg); color: var(--text); text-align: left;
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.registry-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.registry-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.registry-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.registry-tabs .btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.registry-json { width: 100%; margin: 10px 0; resize: vertical; line-height: 1.45; }
+.registry-preview { margin-top: 12px; }
+.chip-on { color: var(--low); border-color: rgba(52, 199, 123, .45); }
+.registry-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.registry-subtitle { margin: 16px 0 6px; font-size: 13px; }
+.mapping-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.mapping-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.mapping-row .input { margin: 0; }
+.required-mark { color: var(--high); }
+.import-issues { max-height: 240px; overflow: auto; }
+.import-issues p { margin: 4px 0; }
+.table-scroll { overflow-x: auto; }
+
+/* ── Адаптив ── */
+@media (max-width: 1280px) {
+  .shell { grid-template-columns: 210px minmax(0, 1fr) 260px; }
+  .check-layout { grid-template-columns: 250px minmax(0, 1fr); }
+}
+@media (max-width: 1024px) {
+  .shell { grid-template-columns: 200px minmax(0, 1fr); }
+  .col-right { display: none; }
+  .check-layout { grid-template-columns: 1fr; }
+  .check-layout .col-left .panel { margin-bottom: 12px; }
+  .report-actions { min-width: 0; width: 100%; }
+  .content { padding: 14px 16px; }
+  .table {
+    font-size: 12px; display: block; overflow-x: auto; white-space: nowrap;
+  }
+  .table th, .table td { padding: 8px; }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+  .nav-item { white-space: nowrap; }
+  .nav-sources { display: none; }
+  .access-panel { display: none; }
+  .synthetic-banner { padding: 8px 12px; }
+  .synthetic-banner .link { margin-left: 0; }
+  .method-banner { padding: 10px 12px; }
+  .content { padding: 12px; }
+  .filters-row .input, .filters-row select.input { flex: 1 1 100%; }
+  .pager { justify-content: space-between; }
+  .dash-top-row { grid-template-columns: 24px 1fr 80px 40px; }
+  .graph-svg { height: 460px; }
+  .graph-filters .btn-row { margin-left: 0; flex-wrap: wrap; }
+}

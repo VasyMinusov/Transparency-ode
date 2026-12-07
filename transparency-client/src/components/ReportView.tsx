@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode, type ReactElement } from "react";
 import { primarySource } from "../data/sources";
+import { apiOrigin } from "../data/config";
 import {
   FACTOR_LABELS, SOURCE_LABELS, type Report, type RiskLevel,
 } from "../data/types";
@@ -211,7 +212,7 @@ export default function ReportView({ id, onSelect }: { id: number; onSelect: (id
           Скачать отчёт
         </button>
         <a className="btn ghost" data-tip="Скачать отчёт в формате Word: вердикт, факты, сигналы с подобранными статьями НПА, таблица связей"
-           href={`http://127.0.0.1:8000/api/v1/entities/${id}/report.docx`} download>
+           href={`${apiOrigin()}/api/v1/entities/${id}/report.docx`} download>
           Отчёт DOCX
         </a>
       </div>

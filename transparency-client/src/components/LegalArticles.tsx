@@ -1,4 +1,4 @@
-// Подобранные статьи НПА для сигнала: релевантность, конспект, ссылка на источник.
+// Подобранные статьи НПА для сигнала: релевантность и конспект.
 import { useState } from "react";
 import type { ArticleMatch } from "../data/types";
 
@@ -19,7 +19,7 @@ export default function LegalArticles({ articles }: { articles: ArticleMatch[] }
                 <span className="mono muted small">релевантность {(a.score * 100).toFixed(0)}%</span>
               </div>
               <p className="muted small">{a.excerpt}</p>
-              <p className="muted small">Полный текст: publication.pravo.gov.ru</p>
+              <p className="muted small">Конспект нормы. Не является официальным текстом акта.</p>
             </div>
           ))}
         </div>

@@ -10,9 +10,10 @@ dist-py/
 *.egg-info/
 .venv/
 venv/
-uv.lock                # если не хотите фиксировать lock (опционально — можно оставить)
 transparency-api/data/transparency.db
 transparency-api/data/*.db
+transparency-api/data/*.db-wal
+transparency-api/data/*.db-shm
 
 # ── Node / pnpm / Vite ─────────────────────────────────────────
 node_modules/
@@ -20,10 +21,16 @@ transparency-client/dist/
 transparency-client/.vite/
 .pnpm-store/
 
+# ── Playwright ─────────────────────────────────────────────────
+transparency-client/test-results/
+transparency-client/playwright-report/
+transparency-client/blob-report/
+
 # ── Tauri / Rust ───────────────────────────────────────────────
 transparency-client/src-tauri/target/
 transparency-client/src-tauri/WixTools/
 transparency-client/src-tauri/gen/schemas/   # генерируется автоматически
+transparency-client/src-tauri/binaries/      # sidecar, собирается make sidecar
 
 # ── IDE / OS ───────────────────────────────────────────────────
 .vscode/
@@ -38,7 +45,12 @@ Thumbs.db
 *.log
 
 # ── Артефакты хакатона / временное ─────────────────────────────
+.run/
 all_files_content.txt
 structure.txt
 to_text.sh
 tree.sh
+
+docs/
+
+binaries/transparency-client/src-tauri/binaries/

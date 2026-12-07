@@ -1,6 +1,6 @@
 [project]
 name = "transparency-api"
-version = "0.1.0"
+version = "0.8.0"
 description = "Код прозрачности — аналитическое API для подразделений по профилактике коррупционных правонарушений"
 requires-python = ">=3.14"
 dependencies = [
@@ -18,7 +18,13 @@ dependencies = [
     "shap>=0.46",
     "scikit-learn>=1.5",
     "python-docx>=1.1",
+    "python-multipart>=0.0.12",
+    "pypdf>=5.0",
+    "alembic>=1.14",
 ]
+
+[project.optional-dependencies]
+postgres = ["asyncpg>=0.30"]
 
 [dependency-groups]
 dev = [
@@ -26,9 +32,29 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.7",
 ]
+build = [
+    "pyinstaller>=6.22",
+]
 
 [tool.ruff]
 line-length = 100
 
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ISC", "RUF"]
+# FastAPI: Depends() в значении по умолчанию — штатный приём DI.
+ignore = ["B008", "E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# Проброс внешних сбоев (Ollama, сеть) не должен ронять локальный контур.
+"app/api/v1/agent.py" = ["BLE001"]
+"app/services/llm/*.py" = ["BLE001"]
+"tools/tui_client.py" = ["BLE001"]
+# conftest обязан задать APP_DATABASE_URL до импорта app.*
+"tests/conftest.py" = ["E402"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+# Один loop на весь прогон: общий async-движок и пул соединений
+# (особенно asyncpg) нельзя переиспользовать между разными loop.
+asyncio_default_test_loop_scope = "session"

@@ -6,10 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.models.entity import Entity
 from app.schemas.risk import RiskOut
+from app.services.expert import analyze_entity
 from app.services.explainer import hypothesis
 from app.services.graph_builder import build_graph, entity_features
 from app.services.level import risk_level
-from app.services.expert import analyze_entity
 from app.services.predictor import RiskPredictor
 from app.services.riskblend import blend_risk
 

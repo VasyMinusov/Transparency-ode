@@ -1,6 +1,7 @@
 """Адаптер реестра закупок. MVP читает мок-файл; дальше — замена на zakupki.gov.ru."""
 import json
 from pathlib import Path
+from typing import ClassVar
 
 from app.adapters.base import BaseAdapter
 
@@ -18,6 +19,9 @@ DATA_DIR = _find_data_dir()
 
 
 class ProcurementAdapter(BaseAdapter):
+    source_id = "procurement_mock"
+    title = "Реестр закупок (синтетический макет)"
+    capabilities: ClassVar[set[str]] = {"contracts"}
     source_name = "procurement_mock"
 
     def load(self) -> list[dict]:

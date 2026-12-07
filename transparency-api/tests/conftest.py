@@ -6,9 +6,14 @@ ASGITransport не запускает lifespan, поэтому инициали�
 import os
 import tempfile
 
-# До импорта app.*: переопределяем БД на временную
-_TMP_DB = os.path.join(tempfile.mkdtemp(prefix="transparency-test-"), "test.db")
-os.environ["APP_DATABASE_URL"] = f"sqlite+aiosqlite:///{_TMP_DB}"
+# До импорта app.*: переопределяем БД на временную.
+# TEST_DATABASE_URL позволяет прогнать тот же набор на PostgreSQL в CI.
+_TEST_DB_URL = os.environ.get("TEST_DATABASE_URL")
+if _TEST_DB_URL:
+    os.environ["APP_DATABASE_URL"] = _TEST_DB_URL
+else:
+    _TMP_DB = os.path.join(tempfile.mkdtemp(prefix="transparency-test-"), "test.db")
+    os.environ["APP_DATABASE_URL"] = f"sqlite+aiosqlite:///{_TMP_DB}"
 
 import pytest_asyncio
 

@@ -5,14 +5,15 @@
 Это не обучаемая «чёрная коробка»: правило либо сработало, либо нет,
 и всегда видно, на каких фактах основано срабатывание и какие НПА нарушены.
 """
+import hashlib
+import json
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.legal import query_from_signal, search_articles
-
 from app.models.entity import Entity, Relation
+from app.services.legal import query_from_signal, search_articles
 
 # ── Нормативно-правовая база ──
 LAWS: list[dict] = [
@@ -23,19 +24,21 @@ LAWS: list[dict] = [
     {"id": "fz-115", "title": "115-ФЗ «О противодействии легализации доходов, полученных преступным путём»",
      "annotation": "Противодействие отмыванию: идентификация бенефициаров, обязательный контроль сомнительных операций, пороги финансового контроля."},
     {"id": "fz-79", "title": "79-ФЗ «О государственной гражданской службе»",
-     "annotation": "Служба и конфликт интересов: ограничения и запреты (ст. 10), уведомление о склонении к коррупционному правонарушению (ст. 17)."},
+     "annotation": "Служба и конфликт интересов: ограничения (ст. 16), запреты (ст. 17); уведомление о склонении к коррупционному правонарушению — 273-ФЗ, ст. 9."},
     {"id": "uk-178", "title": "УК РФ, статья 178",
      "annotation": "Ограничение конкуренции: картельные сговоры на торгах, согласованные действия участников закупок."},
     {"id": "uk-159", "title": "УК РФ, статья 159",
      "annotation": "Мошенничество: хищение чужого имущества, в том числе при закупках и освоении бюджетных средств."},
     {"id": "uk-160", "title": "УК РФ, статья 160",
      "annotation": "Присвоение или растрата: растрата вверенного имущества должностным лицом."},
-    {"id": "uk-199", "title": "УК РФ, статья 199",
-     "annotation": "Служебный подлог: внесение в документы заведомо ложных сведений, фальсификация итогов закупок."},
+    {"id": "uk-292", "title": "УК РФ, статья 292",
+     "annotation": "Служебный подлог: внесение в официальные документы заведомо ложных сведений, фальсификация протоколов и итогов закупок."},
     {"id": "uk-204", "title": "УК РФ, статья 204",
      "annotation": "Коммерческий подкуп: неправомерная выгода за действия в пользу дающего в коммерческой деятельности."},
     {"id": "uk-285", "title": "УК РФ, статья 285",
      "annotation": "Злоупотребление должностными полномочиями: действия вопреки интересам службы ради выгоды."},
+    {"id": "uk-2851", "title": "УК РФ, статья 285.1",
+     "annotation": "Нецелевое расходование бюджетных средств: расходование средств на цели, не соответствующие условиям их получения."},
     {"id": "uk-286", "title": "УК РФ, статья 286",
      "annotation": "Превышение должностных полномочий: действия за пределами полномочий с существенным нарушением прав."},
     {"id": "uk-290", "title": "УК РФ, статья 290",
@@ -67,6 +70,15 @@ class Signal:
     facts: dict = field(default_factory=dict)
     methodology: str = ""  # методическое основание (Минтруд / OCP / ГУСП)
     articles: list = field(default_factory=list)  # подобранные статьи НПА
+    signal_key: str = ""  # стабильный ключ: правило + сущность + хэш фактов
+
+
+def signal_key(entity_id: int, rule: str, facts: dict) -> str:
+    """Ключ сигнала не меняется, пока не меняются правило, сущность и факты."""
+    digest = hashlib.sha1(
+        json.dumps(facts, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()[:12]
+    return f"{rule}:{entity_id}:{digest}"
 
 
 @dataclass
@@ -95,10 +107,12 @@ METHODOLOGY = {
     "Идентичные или кратные цены заявок": "OCP R023/R028: identical bid prices; fixed multiple bid prices",
     "Сговор: постоянный победитель в паре соучастников": "OCP R053: co-bidding pairs с постоянным победителем",
     "Отсечение конкурентов на процедуре": "ГУСП: отклонение заявок конкурентов; типология недолжных способов",
-    "Нестандартное авансирование": "44-ФЗ ст. 34 (аванс до 30%); ГУСП: завышение аванса как риск",
+    "Нестандартное авансирование": "44-ФЗ ст. 34: условия контракта и порядок оплаты; ГУСП: завышение аванса как риск",
     "Злоупотребление закупками у единственного поставщика": "44-ФЗ ст. 93; Минтруд: неконкурентные способы закупки",
     "Массовый руководитель у контрагентов": "115-ФЗ: идентификация выгодоприобретателей; Минтруд: массовый адрес/руководитель",
     "Общий бенефициар с контрагентом": "273-ФЗ: конфликт интересов; 115-ФЗ: бенефициарные владельцы",
+    "Родственник сотрудника у контрагента": "273-ФЗ ст. 10–11: конфликт интересов и близкие родственники; Минтруд: декларация конфликта интересов",
+    "Переход из заказчика в подрядчика": "273-ФЗ ст. 10–11; 79-ФЗ ст. 16–17: ограничения после увольнения; Минтруд: конфликт интересов",
 }
 
 SIGNAL_ACTIONS = {
@@ -116,6 +130,8 @@ SIGNAL_ACTIONS = {
     "Злоупотребление закупками у единственного поставщика": "Сверить основания ст. 93 44-ФЗ с фактическими обстоятельствами.",
     "Массовый руководитель у контрагентов": "Запросить справки о доходах руководителя, проверить полномочия подписантов.",
     "Общий бенефициар с контрагентом": "Запросить структуру владения, проверить декларации о конфликте интересов.",
+    "Родственник сотрудника у контрагента": "Запросить декларацию о конфликте интересов, проверить родственные связи и полномочия сотрудника.",
+    "Переход из заказчика в подрядчика": "Проверить дату увольнения и ограничения по 79-ФЗ, запросить уведомление о конфликте интересов.",
 }
 
 LEVEL_LABELS = {
@@ -142,8 +158,11 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
     Контрактные правила (R1-R10) работают по связям; процедурные (C1-C3) —
     по тендерам и заявкам (методика OCP/WB GRAS, категория «сговор»).
     """
-    outgoing = [r for r in relations if r.source_id == entity.id]   # сущность — заказчик
-    incoming = [r for r in relations if r.target_id == entity.id]   # сущность — поставщик
+    # Контрактные правила работают только по контрактам: кадровые и прочие
+    # связи не должны попадать в суммы и доли закупок.
+    contract_relations = [r for r in relations if r.relation_type == "заключен_контракт"]
+    outgoing = [r for r in contract_relations if r.source_id == entity.id]   # заказчик
+    incoming = [r for r in contract_relations if r.target_id == entity.id]   # поставщик
     signals: list[Signal] = []
     facts: list[Fact] = []
 
@@ -199,23 +218,30 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
                 ))
 
         # ── Правило 4: Дробление закупок ──
-        top_contracts = [amount(r) for r in outgoing if r.target_id == top_id]
-        if len(top_contracts) >= 5:
-            max_all = max(amount(r) for r in outgoing)
-            top_contracts.sort()
-            median_top = top_contracts[len(top_contracts) // 2]
-            if max_all > 0 and median_top <= 0.3 * max_all:
+        # Проверяем каждого поставщика, а не только крупнейшего по сумме:
+        # дробление — это много мелких контрактов при наличии крупных у других.
+        by_supplier_amounts: dict[int, list[float]] = {}
+        for r in outgoing:
+            by_supplier_amounts.setdefault(r.target_id, []).append(amount(r))
+        max_all = max((amount(r) for r in outgoing), default=0.0)
+        for sid, vals in by_supplier_amounts.items():
+            if len(vals) < 5 or max_all <= 0:
+                continue
+            median_top = sorted(vals)[len(vals) // 2]
+            if median_top <= 0.3 * max_all:
                 signals.append(Signal(
                     scheme="Дробление закупок",
                     rule="R4",
                     severity="medium",
-                    description=f"С одним контрагентом заключено {len(top_contracts)} контрактов "
-                                f"на малые суммы (медиана {median_top:,.0f} ₽ при максимуме "
+                    description=f"С контрагентом «{entities[sid].name}» заключено {len(vals)} "
+                                f"контрактов на малые суммы (медиана {median_top:,.0f} ₽ при максимуме "
                                 f"{max_all:,.0f} ₽) — признак ухода от конкурентных процедур.".replace(",", " "),
                     law_refs=["fz-44", "uk-285"],
-                    facts={"контрактов": str(len(top_contracts)),
+                    facts={"контрагент": entities[sid].name,
+                           "контрактов": str(len(vals)),
                            "медиана": f"{median_top:,.0f} ₽".replace(",", " ")},
                 ))
+                break
 
     # ── Правило 2: Аффилированность по адресу (заказчик) ──
     supplier_ids = {r.target_id for r in outgoing} | {r.source_id for r in incoming}
@@ -445,8 +471,9 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
             scheme="Нестандартное авансирование",
             rule="R11",
             severity="medium",
-            description=f"По {len(high_adv)} контрактам аванс превышает 50% (норма 44-ФЗ — до 30%): "
-                        f"суммы с авансом {sum(high_adv):,.0f} ₽. Классический след отката через аванс.".replace(",", " "),
+            description=f"По {len(high_adv)} контрактам аванс превышает 50% суммы: "
+                        f"суммы с авансом {sum(high_adv):,.0f} ₽. Нетипичное условие требует проверки "
+                        f"обоснованности и целевого использования аванса.".replace(",", " "),
             law_refs=["fz-44", "uk-285"],
             facts={"контрактов_с_авансом": str(len(high_adv)),
                    "сумма": f"{sum(high_adv):,.0f} ₽".replace(",", " ")},
@@ -477,7 +504,7 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
             if d:
                 dir_map.setdefault(d, []).append(e.name)
         involved_ids = {r.target_id for r in outgoing} | {r.source_id for r in incoming} | {entity.id}
-        for d, names in dir_map.items():
+        for d in dir_map:
             hit = [n for i, n in ((i, entities[i].name) for i in involved_ids if i in entities)
                    if (entities[i].attributes or {}).get("director_id") == d]
             if len(hit) >= 3:
@@ -508,6 +535,84 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
                     facts={"бенефициар": my_founders, "контрагент": se.name},
                 ))
 
+    # ══ Кадровые правила (синтетический hr_mock, выключен по умолчанию) ══
+    # Сигналы — гипотезы для проверки человеком. Юридическая квалификация не делается.
+    hr_types = {"работает_в", "работал_в", "родственник"}
+    if supplier_ids and any(r.relation_type in hr_types for r in relations):
+        current: dict[int, set[int]] = {}
+        past: dict[int, set[int]] = {}
+        relatives: dict[int, set[int]] = {}
+        for r in relations:
+            if r.relation_type == "работает_в":
+                current.setdefault(r.source_id, set()).add(r.target_id)
+            elif r.relation_type == "работал_в":
+                past.setdefault(r.source_id, set()).add(r.target_id)
+            elif r.relation_type == "родственник":
+                relatives.setdefault(r.source_id, set()).add(r.target_id)
+                relatives.setdefault(r.target_id, set()).add(r.source_id)
+
+        # HR1: сотрудник сущности и его родственник работают у контрагента.
+        seen_pairs: set[tuple[int, int, int]] = set()
+        for person_id, orgs in current.items():
+            if entity.id not in orgs:
+                continue
+            for relative_id in relatives.get(person_id, set()):
+                for org_id in current.get(relative_id, set()):
+                    if org_id == entity.id or org_id not in supplier_ids:
+                        continue
+                    key = (person_id, relative_id, org_id)
+                    if key in seen_pairs:
+                        continue
+                    seen_pairs.add(key)
+                    person = entities.get(person_id)
+                    relative = entities.get(relative_id)
+                    counterparty = entities.get(org_id)
+                    if not (person and relative and counterparty):
+                        continue
+                    signals.append(Signal(
+                        scheme="Родственник сотрудника у контрагента",
+                        rule="HR1",
+                        severity="high",
+                        description=f"Сотрудник «{person.name}» "
+                                    f"({(person.attributes or {}).get('position', 'должность не указана')}) "
+                                    f"связан родством с «{relative.name}», работающим у контрагента "
+                                    f"«{counterparty.name}». Возможен конфликт интересов.",
+                        law_refs=["fz-273", "fz-79"],
+                        facts={"сотрудник": person.name, "родственник": relative.name,
+                               "контрагент": counterparty.name},
+                    ))
+
+        # HR2: сотрудник перешёл из заказчика к подрядчику (или наоборот).
+        seen_moves: set[tuple[int, int, int]] = set()
+        for person_id in set(current) & set(past):
+            for current_org in current[person_id]:
+                for past_org in past[person_id]:
+                    if current_org == past_org or entity.id not in (current_org, past_org):
+                        continue
+                    other_org = past_org if entity.id == current_org else current_org
+                    if other_org not in supplier_ids:
+                        continue
+                    key = (person_id, past_org, current_org)
+                    if key in seen_moves:
+                        continue
+                    seen_moves.add(key)
+                    person = entities.get(person_id)
+                    old = entities.get(past_org)
+                    new = entities.get(current_org)
+                    if not (person and old and new):
+                        continue
+                    signals.append(Signal(
+                        scheme="Переход из заказчика в подрядчика",
+                        rule="HR2",
+                        severity="medium",
+                        description=f"«{person.name}» ранее работал(а) в «{old.name}», "
+                                    f"а сейчас — в «{new.name}». Связь организаций через "
+                                    f"бывшего сотрудника требует проверки ограничений "
+                                    f"и уведомления о конфликте интересов.",
+                        law_refs=["fz-273", "fz-79"],
+                        facts={"сотрудник": person.name, "было": old.name, "стало": new.name},
+                    ))
+
     # ── C4: Отсечение конкурентов (все заявки отклонены, кроме победителя) ──
     if my_tenders and bids:
         for t in my_tenders:
@@ -526,10 +631,11 @@ def _analyze_rules(entity: Entity, relations: list[Relation],
                         facts={"предмет": t.subject, "заявок": str(len(tb))},
                     ))
 
-    # Обогащение всех сигналов: методическое основание + подбор статей НПА (legal RAG)
+    # Обогащение всех сигналов: ключ, методическое основание, подбор статей НПА (legal RAG)
     for s in signals:
         if not s.methodology:
             s.methodology = METHODOLOGY.get(s.scheme, "Экспертное правило системы")
+        s.signal_key = signal_key(entity.id, s.rule, s.facts)
         s.articles = search_articles(query_from_signal(s.scheme, s.description, s.facts), top_k=3)
     return facts, signals
 
@@ -601,6 +707,7 @@ async def all_signals(session: AsyncSession) -> list[dict]:
             feed.append({
                 "entity_id": e.id,
                 "entity_name": e.name,
+                "signal_key": s.signal_key,
                 "scheme": s.scheme,
                 "rule": s.rule,
                 "severity": s.severity,

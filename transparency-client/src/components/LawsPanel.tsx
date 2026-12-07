@@ -1,22 +1,32 @@
-// Нормативная база: поиск по названию и содержанию, полные аннотации.
+// Нормативная база: акты и статьи + поиск по описанию нарушения.
+// Корпус — конспекты статей; официальные тексты в систему не входят.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { primarySource } from "../data/sources";
 
 export default function LawsPanel() {
+  const [tab, setTab] = useState<"acts" | "search">("acts");
+  const [q, setQ] = useState("");
+  const [act, setAct] = useState("");
+  const [openAct, setOpenAct] = useState<string | null>(null);
+
   const { data: laws, isLoading } = useQuery({
     queryKey: ["laws"],
     queryFn: () => primarySource().getLaws(),
+  });
+  const { data: corpus } = useQuery({
+    queryKey: ["legal-acts"],
+    queryFn: () => primarySource().getLegalActs(),
   });
   const { data: providers } = useQuery({
     queryKey: ["legal-providers"],
     queryFn: () => primarySource().getLegalProviders(),
   });
-  const [q, setQ] = useState("");
-
-  const filtered = laws?.filter((l) => {
-    const s = q.trim().toLowerCase();
-    return !s || l.title.toLowerCase().includes(s) || l.annotation.toLowerCase().includes(s);
+  const { data: search, isFetching: searching } = useQuery({
+    queryKey: ["legal-search", q, act],
+    queryFn: () => primarySource().getLegalSearch(q.trim(), act || undefined),
+    enabled: q.trim().length >= 2,
+    placeholderData: (prev) => prev,
   });
 
   if (isLoading) return <div className="card skeleton">Загружаем нормативную базу…</div>;
@@ -26,39 +36,114 @@ export default function LawsPanel() {
       <div className="card">
         <h3>Нормативная база</h3>
         <p className="muted">
-          Законы, на которые ссылается экспертная система и агент. Ссылки на эти акты
-          приводятся в каждом сигнале — сотрудник сразу видит правовое основание проверки.
+          Экспертная система ссылается на конкретные статьи. Корпус содержит
+          конспекты норм; актуальную редакцию проверяйте в официальном источнике.
         </p>
-        <input
-          className="input"
-          placeholder="Поиск по названию или содержанию… (например: взятка, закупки, конфликт)"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <p className="muted small">Актов в базе: {laws?.length ?? 0}</p>
-        {providers?.providers.map((p) => (
-          <p className="muted small" key={p.id}>
-            <span className={`badge ${p.status === "active" ? "low" : p.status === "configured" ? "medium" : "high"}`}>
-              {p.status === "active" ? "активен" : p.status === "configured" ? "настроен" : "не настроен"}
+        <div className="tabs-row">
+          <button className={`tab ${tab === "acts" ? "active" : ""}`}
+                  onClick={() => setTab("acts")}>Акты</button>
+          <button className={`tab ${tab === "search" ? "active" : ""}`}
+                  onClick={() => setTab("search")}>Поиск по статьям</button>
+        </div>
+        {providers?.providers.map((provider) => (
+          <p className="muted small" key={provider.id}>
+            <span className={`badge ${provider.status === "active" ? "low" : "medium"}`}>
+              {provider.status === "active" ? "активен" : "точка входа"}
             </span>{" "}
-            {p.title}: {p.detail}
+            {provider.title}: {provider.detail}
           </p>
         ))}
         <p className="muted small">
-          Актуальные редакции:{" "}
-          <a className="link" href="https://publication.pravo.gov.ru" target="_blank" rel="noreferrer">
-            publication.pravo.gov.ru
-          </a>
+          Корпус содержит конспекты норм. Официальные тексты актов в систему не входят.
         </p>
       </div>
-      {filtered?.map((law) => (
-        <div className="card" key={law.id}>
-          <h3>{law.title}</h3>
-          <p className="muted">{law.annotation}</p>
-          <p className="mono muted small">идентификатор: {law.id}</p>
-        </div>
-      ))}
-      {filtered?.length === 0 && <div className="card">Ничего не найдено. Попробуйте другой запрос.</div>}
+
+      {tab === "acts" && (
+        <>
+          <div className="card">
+            <p className="muted small">
+              Актов: {laws?.length ?? 0} · статей в корпусе: {corpus?.grouped.reduce(
+                (sum, group) => sum + group.articles.length, 0) ?? 0}
+            </p>
+          </div>
+          {laws?.map((law) => {
+            const group = corpus?.grouped.find((item) =>
+              law.title.toLowerCase().includes(item.act.toLowerCase())
+              || item.act_title.toLowerCase() === law.title.toLowerCase());
+            return (
+              <div className="card" key={law.id}>
+                <h3>{law.title}</h3>
+                <p className="muted">{law.annotation}</p>
+                <p className="mono muted small">идентификатор: {law.id}</p>
+                {group && (
+                  <>
+                    <button className="link small-link"
+                            onClick={() => setOpenAct(openAct === group.act ? null : group.act)}>
+                      {openAct === group.act ? "▾" : "▸"} Статьи корпуса ({group.articles.length})
+                    </button>
+                    {openAct === group.act && (
+                      <div className="articles-list">
+                        {group.articles.map((article) => (
+                          <div className="article-card" key={article.id}>
+                            <div className="article-head">
+                              <b>{article.article} «{article.title}»</b>
+                              <span className="mono muted small">{article.id}</span>
+                            </div>
+                            <p className="muted small">{article.excerpt}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {tab === "search" && (
+        <>
+          <div className="card">
+            <div className="filters-row">
+              <input
+                className="input"
+                placeholder="Опишите нарушение: «дача взятки посредник», «дробление закупок»…"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+              <select className="input" value={act} onChange={(e) => setAct(e.target.value)}>
+                <option value="">Все акты</option>
+                {corpus?.grouped.map((group) => (
+                  <option value={group.act} key={group.act}>{group.act_title}</option>
+                ))}
+              </select>
+            </div>
+            <p className="muted small">
+              {q.trim().length < 2
+                ? "Введите не менее 2 символов."
+                : searching ? "Ищем статьи…" : `Найдено статей: ${search?.results.length ?? 0}.`}
+            </p>
+          </div>
+          {search?.results.map((article) => (
+            <div className="card" key={article.id}>
+              <div className="article-head">
+                <b>{article.act}, {article.article} «{article.title}»</b>
+                <span className="mono muted small">
+                  релевантность {(article.score * 100).toFixed(0)}%
+                </span>
+              </div>
+              <p className="muted">{article.excerpt}</p>
+              <p className="muted small">
+                Конспект нормы. Не является официальным текстом акта.
+              </p>
+            </div>
+          ))}
+          {q.trim().length >= 2 && !searching && search?.results.length === 0 && (
+            <div className="card">По запросу ничего не найдено. Попробуйте другую формулировку.</div>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,17 @@
+.git
+.github
+.run
+**/node_modules
+**/dist
+**/target
+**/.venv
+**/__pycache__
+**/*.pyc
+**/test-results
+**/playwright-report
+**/data/*.db
+**/data/*.db-wal
+**/data/*.db-shm
+transparency-client/src-tauri/binaries
+all_files_content.txt
+structure.txt
